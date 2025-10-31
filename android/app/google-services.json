@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "260927214741",
+    "project_id": "ecg1-1c7c5",
+    "storage_bucket": "ecg1-1c7c5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:260927214741:android:98ed70963d7f0a1a28779c",
+        "android_client_info": {
+          "package_name": "com.example.ecg"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCzWcVA2mC-rmBTsdlca_E5UJkkvVP7wls"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
