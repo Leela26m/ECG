@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
@@ -2071,7 +2072,7 @@ class _HomeScreenNewState extends State<HomeScreenNew> with TickerProviderStateM
             const Icon(Icons.psychology, size: 80, color: Colors.white),
             const SizedBox(height: 16),
             const Text(
-              'AI Analysis Coming Soon',
+              'Record Your First ECG',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -2080,7 +2081,7 @@ class _HomeScreenNewState extends State<HomeScreenNew> with TickerProviderStateM
             ),
             const SizedBox(height: 8),
             Text(
-              'Record ECG readings to unlock AI insights',
+              'Start recording to get AI-powered health insights',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white.withOpacity(0.9)),
             ),
@@ -2088,6 +2089,9 @@ class _HomeScreenNewState extends State<HomeScreenNew> with TickerProviderStateM
         ),
       );
     }
+
+    // Calculate real scores from readings
+    final scores = _calculateHealthScores();
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -2118,21 +2122,21 @@ class _HomeScreenNewState extends State<HomeScreenNew> with TickerProviderStateM
                 child: const Icon(Icons.psychology, color: Colors.white, size: 32),
               ),
               const SizedBox(width: 16),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'AI Health Score',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 16,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'Based on your readings',
-                      style: TextStyle(
+                      'Based on ${_readings.length} reading${_readings.length == 1 ? '' : 's'}',
+                      style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 12,
                       ),
@@ -2146,14 +2150,61 @@ class _HomeScreenNewState extends State<HomeScreenNew> with TickerProviderStateM
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildAIScoreItem('Overall', '85', Icons.health_and_safety),
-              _buildAIScoreItem('Rhythm', '92', Icons.graphic_eq),
-              _buildAIScoreItem('Stability', '78', Icons.trending_up),
+              _buildAIScoreItem('Overall', scores['overall'].toString(), Icons.health_and_safety),
+              _buildAIScoreItem('Rhythm', scores['rhythm'].toString(), Icons.graphic_eq),
+              _buildAIScoreItem('Stability', scores['stability'].toString(), Icons.trending_up),
             ],
           ),
         ],
       ),
     );
+  }
+
+  Map<String, int> _calculateHealthScores() {
+    if (_readings.isEmpty) {
+      return {'overall': 0, 'rhythm': 0, 'stability': 0};
+    }
+
+    // Take last 7 days or all readings if less
+    final recentReadings = _readings.take(7).toList();
+    
+    // Calculate Overall Score (inverse of average risk score)
+    final avgRisk = recentReadings
+        .where((r) => r.riskScore != null)
+        .map((r) => r.riskScore!)
+        .fold<double>(0.0, (sum, risk) => sum + risk) / recentReadings.length;
+    final overallScore = (100 - avgRisk).round().clamp(0, 100);
+
+    // Calculate Rhythm Score (based on normal rhythms)
+    final normalRhythms = recentReadings
+        .where((r) => r.classification == RhythmClassification.normalSinusRhythm)
+        .length;
+    final rhythmScore = ((normalRhythms / recentReadings.length) * 100).round();
+
+    // Calculate Stability Score (based on HRV consistency)
+    final hrvValues = recentReadings
+        .where((r) => r.hrv != null && r.hrv! > 0)
+        .map((r) => r.hrv!)
+        .toList();
+    
+    int stabilityScore = 50; // Default
+    if (hrvValues.length >= 2) {
+      final avgHRV = hrvValues.reduce((a, b) => a + b) / hrvValues.length;
+      final variance = hrvValues
+          .map((hrv) => (hrv - avgHRV) * (hrv - avgHRV))
+          .reduce((a, b) => a + b) / hrvValues.length;
+      final stdDev = sqrt(variance);
+      
+      // Lower standard deviation = more stable = higher score
+      // Normalize stdDev to 0-100 scale (assuming stdDev typically < 50)
+      stabilityScore = (100 - (stdDev * 2)).round().clamp(0, 100);
+    }
+
+    return {
+      'overall': overallScore,
+      'rhythm': rhythmScore,
+      'stability': stabilityScore,
+    };
   }
 
   Widget _buildAIScoreItem(String label, String score, IconData icon) {

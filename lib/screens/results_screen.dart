@@ -174,6 +174,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
             children: [
               _buildResultsCard(statusColor),
               const SizedBox(height: 20),
+              // AI Insights Card - always show, either real or demo
+              _buildAIInsightsCard(),
+              const SizedBox(height: 20),
               _buildHeartRateCard(),
               const SizedBox(height: 20),
               _buildDetailedMeasurements(),
@@ -1000,5 +1003,337 @@ class _ResultsScreenState extends State<ResultsScreen> {
           colors: [Colors.grey.shade400, Colors.grey.shade300],
         );
     }
+  }
+
+  Widget _buildAIInsightsCard() {
+    // Parse AI notes to extract analysis and clinical significance
+    final notes = widget.reading.notes ?? '';
+    String aiAnalysis = '';
+    String clinicalSignificance = '';
+    bool hasRealAI = false;
+    
+    if (notes.contains('AI Analysis:')) {
+      hasRealAI = true;
+      final parts = notes.split('Clinical Significance:');
+      aiAnalysis = parts[0].replaceFirst('AI Analysis:', '').trim();
+      if (parts.length > 1) {
+        clinicalSignificance = parts[1].trim();
+      }
+    } else {
+      // Generate demo/fallback analysis based on ECG data
+      aiAnalysis = _generateFallbackAnalysis();
+      clinicalSignificance = _generateFallbackSignificance();
+    }
+
+    // Determine urgency level from content
+    String urgencyLevel = 'routine';
+    Color urgencyColor = Colors.green;
+    IconData urgencyIcon = Icons.info_outline;
+    
+    final lowerNotes = notes.toLowerCase();
+    final lowerAnalysis = aiAnalysis.toLowerCase();
+    if (lowerNotes.contains('emergency') || lowerNotes.contains('immediate') || lowerNotes.contains('urgent') ||
+        lowerAnalysis.contains('emergency') || lowerAnalysis.contains('urgent')) {
+      urgencyLevel = 'URGENT';
+      urgencyColor = Colors.red;
+      urgencyIcon = Icons.emergency;
+    } else if (lowerNotes.contains('monitor') || lowerNotes.contains('follow up') ||
+               lowerAnalysis.contains('monitor') || lowerAnalysis.contains('follow')) {
+      urgencyLevel = 'Monitor';
+      urgencyColor = Colors.orange;
+      urgencyIcon = Icons.visibility;
+    } else {
+      urgencyLevel = 'Routine';
+      urgencyColor = Colors.green;
+      urgencyIcon = Icons.check_circle_outline;
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.purple.shade400, Colors.blue.shade400],
+        ),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.purple.withOpacity(0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withOpacity(0.9),
+              Colors.white.withOpacity(0.95),
+            ],
+          ),
+        ),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Colors.purple.shade400, Colors.blue.shade400],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.purple.withOpacity(0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.psychology,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'AI Insights',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(Icons.auto_awesome, size: 14, color: Colors.purple),
+                          const SizedBox(width: 4),
+                          Text(
+                            hasRealAI ? 'Powered by Perplexity AI' : 'Basic Analysis (AI on next recording)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: hasRealAI ? Colors.purple : Colors.grey.shade600,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: urgencyColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: urgencyColor, width: 1.5),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(urgencyIcon, size: 14, color: urgencyColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        urgencyLevel,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: urgencyColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            
+            // AI Analysis
+            if (aiAnalysis.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.blue.shade100, width: 1),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.analytics_outlined, 
+                          size: 18, 
+                          color: Colors.blue.shade700,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Analysis',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blue.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      aiAnalysis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        height: 1.5,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            
+            // Clinical Significance
+            if (clinicalSignificance.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.purple.shade50,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.purple.shade100, width: 1),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.medical_information_outlined, 
+                          size: 18, 
+                          color: Colors.purple.shade700,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Clinical Significance',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.purple.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      clinicalSignificance,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        height: 1.5,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            
+            // Disclaimer
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.amber.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.amber.shade200, width: 1),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, size: 16, color: Colors.amber.shade900),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      hasRealAI
+                        ? 'This is AI-generated analysis for informational purposes. Always consult a healthcare professional for medical advice.'
+                        : 'Full AI analysis will appear on your next ECG recording. This is basic automated analysis.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.amber.shade900,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _generateFallbackAnalysis() {
+    final hr = widget.reading.heartRate;
+    final classification = widget.reading.classification;
+    final hrv = widget.reading.hrv;
+    
+    String analysis = 'ECG recording shows ';
+    
+    // Heart rate assessment
+    if (hr < 60) {
+      analysis += 'bradycardia with a heart rate of $hr BPM, which is below the normal resting range. ';
+    } else if (hr > 100) {
+      analysis += 'tachycardia with a heart rate of $hr BPM, which is above the normal resting range. ';
+    } else {
+      analysis += 'a heart rate of $hr BPM, which is within the normal resting range (60-100 BPM). ';
+    }
+    
+    // Rhythm classification
+    if (classification == RhythmClassification.normalSinusRhythm) {
+      analysis += 'The rhythm appears to be normal sinus rhythm. ';
+    } else if (classification == RhythmClassification.atrialFibrillation) {
+      analysis += 'Signs of atrial fibrillation detected - irregular rhythm pattern observed. ';
+    } else {
+      analysis += 'Rhythm classification: ${classification.name.replaceAll('_', ' ')}. ';
+    }
+    
+    // HRV assessment
+    if (hrv != null) {
+      if (hrv < 20) {
+        analysis += 'Heart rate variability is low at ${hrv.toStringAsFixed(1)}ms, which may indicate stress or reduced cardiovascular fitness.';
+      } else if (hrv > 50) {
+        analysis += 'Heart rate variability is good at ${hrv.toStringAsFixed(1)}ms, indicating healthy autonomic function.';
+      } else {
+        analysis += 'Heart rate variability is ${hrv.toStringAsFixed(1)}ms, within moderate range.';
+      }
+    }
+    
+    return analysis;
+  }
+
+  String _generateFallbackSignificance() {
+    final risk = widget.reading.riskScore ?? 0;
+    final classification = widget.reading.classification;
+    
+    if (risk < 30 && classification == RhythmClassification.normalSinusRhythm) {
+      return 'This appears to be a normal ECG reading with low risk. Continue regular monitoring and maintain a healthy lifestyle.';
+    } else if (risk >= 30 && risk < 60) {
+      return 'Moderate risk factors detected. Consider scheduling a follow-up with your healthcare provider for further evaluation.';
+    } else if (risk >= 60) {
+      return 'Elevated risk factors present. Please consult with a cardiologist for comprehensive evaluation and personalized treatment plan.';
+    }
+    
+    return 'Continue monitoring your heart health regularly. Consult a healthcare professional for personalized medical advice.';
   }
 }

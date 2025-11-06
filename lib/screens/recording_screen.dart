@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../models/ecg_reading.dart';
 import '../services/ble_service.dart';
 import '../services/ai_analysis_service.dart';
+import '../services/perplexity_ai_service.dart';
 import '../services/storage_service.dart';
 import '../services/firebase_service.dart';
 import '../widgets/ecg_waveform_painter.dart';
@@ -20,6 +21,7 @@ class _RecordingScreenState extends State<RecordingScreen>
     with TickerProviderStateMixin {
   final _bleService = BLEService();
   final _aiService = AIAnalysisService();
+  final _perplexityService = PerplexityAIService();
   final _storageService = StorageService();
   final _firebaseService = FirebaseService();
 
@@ -283,7 +285,7 @@ class _RecordingScreenState extends State<RecordingScreen>
     );
 
     try {
-      // Analyze ECG data
+      // Step 1: Analyze ECG data with basic signal processing
       final analysisResults = await _aiService.analyzeECG(
         _ecgData,
         _recordingDuration,
@@ -292,8 +294,8 @@ class _RecordingScreenState extends State<RecordingScreen>
       // Get current user
       final user = await _storageService.getUserProfile();
 
-      // Create ECG reading
-      final reading = ECGReading(
+      // Create preliminary ECG reading for AI analysis
+      final preliminaryReading = ECGReading(
         id: const Uuid().v4(),
         userId: user?.id ?? 'unknown',
         timestamp: DateTime.now(),
@@ -306,6 +308,43 @@ class _RecordingScreenState extends State<RecordingScreen>
         intervals: analysisResults['intervals'],
         riskScore: analysisResults['riskScore'],
         detectedAnomalies: analysisResults['detectedAnomalies'],
+      );
+
+      // Step 2: Get AI insights from Perplexity (enhanced analysis)
+      String? aiInsights;
+      String? clinicalSignificance;
+      List<String> aiRecommendations = [];
+      String urgencyLevel = 'routine';
+      
+      try {
+        final aiAnalysis = await _perplexityService.analyzeECG(preliminaryReading);
+        
+        // Extract from Perplexity response (keys: clinical_significance, recommendations, urgency_level, etc.)
+        clinicalSignificance = aiAnalysis['clinical_significance']?.toString();
+        aiRecommendations = List<String>.from(aiAnalysis['recommendations'] ?? []);
+        urgencyLevel = aiAnalysis['urgency_level'] ?? 'routine';
+        
+        // Build comprehensive AI insights text
+        final concerns = List<String>.from(aiAnalysis['concerns'] ?? []);
+        final patientAdvice = aiAnalysis['patient_advice']?.toString() ?? '';
+        
+        aiInsights = patientAdvice.isNotEmpty ? patientAdvice : clinicalSignificance;
+        
+        debugPrint('🤖 AI Analysis completed');
+        debugPrint('   Clinical Significance: $clinicalSignificance');
+        debugPrint('   Urgency: $urgencyLevel');
+        debugPrint('   Concerns: ${concerns.length}');
+        debugPrint('   Recommendations: ${aiRecommendations.length}');
+      } catch (aiError) {
+        debugPrint('⚠️ Perplexity AI analysis failed: $aiError');
+        // Continue with basic analysis even if AI fails
+      }
+
+      // Create final ECG reading with AI insights
+      final reading = preliminaryReading.copyWith(
+        notes: aiInsights != null 
+          ? 'AI Analysis: $aiInsights${clinicalSignificance != null && clinicalSignificance != aiInsights ? "\n\nClinical Significance: $clinicalSignificance" : ""}'
+          : null,
       );
 
       debugPrint('💾 Saving ECG reading:');

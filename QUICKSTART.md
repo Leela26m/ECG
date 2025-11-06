@@ -124,7 +124,10 @@ You'll see:
 ### Profile Management
 1. Tap the profile icon (top right on home)
 2. View your health information
-3. Edit profile (coming soon)
+3. Edit profile (name, age, sex, weight)
+4. Manage emergency contacts
+5. Track medications
+6. Configure settings (notifications, dark mode, cloud backup)
 
 ### Dashboard
 - Pull down to refresh
